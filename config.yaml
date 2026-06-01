@@ -1,8 +1,8 @@
-video:
+ï»¿video:
   sample_interval: 10
 
 rois:
-  - name: "ÃÅ¿Ú"
+  - name: "door"
     x: 200
     y: 100
     width: 400
