@@ -1,7 +1,5 @@
-﻿import json
-import os
+﻿import os
 import tempfile
-from datetime import datetime
 from package_watcher.result_store import ResultStore
 
 
@@ -37,35 +35,13 @@ class TestResultStore:
         self.store.save(r2)
         assert len(self.store.load_all()) == 2
 
-    def test_dedup_same_tracking_number_within_30s(self):
-        r1 = {
-            "tracking_number": "SF1234567890123",
-            "video_file": "test.mp4",
-            "timestamp_sec": 100.0,
-        }
-        r2 = {
-            "tracking_number": "SF1234567890123",
-            "video_file": "test.mp4",
-            "timestamp_sec": 115.0,
-        }
+    def test_dedup_same_tracking_number(self):
+        r1 = {"tracking_number": "SF1234567890123", "video_file": "test.mp4", "timestamp_sec": 100.0}
+        r2 = {"tracking_number": "SF1234567890123", "video_file": "test.mp4", "timestamp_sec": 115.0}
         self.store.save(r1)
         self.store.save(r2)
         assert len(self.store.load_all()) == 1
 
-    def test_no_dedup_same_tracking_number_after_30s(self):
-        r1 = {
-            "tracking_number": "SF1234567890123",
-            "video_file": "test.mp4",
-            "timestamp_sec": 100.0,
-        }
-        r2 = {
-            "tracking_number": "SF1234567890123",
-            "video_file": "test.mp4",
-            "timestamp_sec": 140.0,
-        }
-        self.store.save(r1)
-        self.store.save(r2)
-        assert len(self.store.load_all()) == 2
 
     def test_no_dedup_different_tracking_number(self):
         r1 = {

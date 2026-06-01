@@ -7,32 +7,30 @@ import numpy as np
 
 
 class ResultStore:
-    DEDUP_WINDOW_SEC = 30.0
 
     def __init__(self, output_dir: str = "output"):
         self._dir = output_dir
         self._json_path = os.path.join(output_dir, "results.json")
         self._screenshot_dir = os.path.join(output_dir, "screenshots")
         os.makedirs(self._screenshot_dir, exist_ok=True)
+        self._results: list[dict[str, Any]] = self._read_from_disk()
+        self._seen: set[str] = {r["tracking_number"] for r in self._results}
 
     def save(self, result: dict[str, Any]) -> bool:
-        """Save a result, skipping if dedup matches. Returns True if saved."""
-        existing = self.load_all()
-
-        for prev in existing:
-            if prev.get("tracking_number") == result.get("tracking_number"):
-                delta = abs(
-                    prev.get("timestamp_sec", 0) - result.get("timestamp_sec", 0)
-                )
-                if delta <= self.DEDUP_WINDOW_SEC:
-                    return False
-
-        existing.append(result)
+        """Save a result, skipping if tracking number already seen. Returns True if saved."""
+        tracking_number = result.get("tracking_number")
+        if tracking_number in self._seen:
+            return False
+        self._seen.add(tracking_number)
+        self._results.append(result)
         with open(self._json_path, "w", encoding="utf-8") as f:
-            json.dump(existing, f, ensure_ascii=False, indent=2)
+            json.dump(self._results, f, ensure_ascii=False, indent=2)
         return True
 
     def load_all(self) -> list[dict[str, Any]]:
+        return self._results
+
+    def _read_from_disk(self) -> list[dict[str, Any]]:
         if not os.path.isfile(self._json_path):
             return []
         with open(self._json_path, "r", encoding="utf-8") as f:

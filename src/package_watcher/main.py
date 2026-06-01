@@ -88,6 +88,7 @@ def run_analyze(args) -> int:
 
                 label_image = roi_image[y : y + h, x : x + w]
 
+                # YOLO bbox 越界或零宽高时切片为空数组，跳过避免 OCR 崩溃
                 if label_image.size == 0:
                     continue
 
