@@ -1,4 +1,4 @@
-﻿import re
+import re
 from typing import Any
 
 import numpy as np
@@ -6,13 +6,14 @@ import numpy as np
 
 class OCREngine:
     PATTERNS: list[tuple[str, str]] = [
-        (r"SF\d{12,14}", "shunfeng"),
+        (r"SF\s*\d{12,14}", "shunfeng"),
         (r"YT\d{12,14}", "yuantong"),
         (r"JDV?\d{12,14}", "jingdong"),
         (r"ZTO\d{8,14}", "zhongtong"),
+        (r"ZT0\d{8,14}", "zhongtong"),  # common OCR misread: O->0
         (r"7\d{11,13}", "zhongtong-num"),
         (r"4\d{11,13}", "yunda"),
-        (r"\d{13,18}", "generic-num"),
+        (r"\d{12,18}", "generic-num"),
     ]
 
     def __init__(self, min_confidence: float = 0.7):
@@ -21,7 +22,9 @@ class OCREngine:
 
     def _lazy_init_ocr(self):
         if self._ocr is None:
+            import torch  # must import before paddleocr on Windows (DLL load order)
             from paddleocr import PaddleOCR
+
             self._ocr = PaddleOCR(lang="ch", use_angle_cls=True)
 
     def extract_tracking_number(self, image: np.ndarray) -> str | None:
@@ -38,7 +41,7 @@ class OCREngine:
             if conf >= self._min_confidence:
                 texts.append(text)
 
-        full_text = " ".join(texts)
+        full_text = "".join(texts)
         return self._match_tracking_number(full_text)
 
     def _match_tracking_number(self, text: str) -> str | None:

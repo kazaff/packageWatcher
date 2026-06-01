@@ -6,9 +6,9 @@ requires-python = ">=3.12"
 dependencies = [
     "opencv-python>=4.8",
     "ultralytics>=8.0",
-    "paddlepaddle>=2.6",
-    "paddleocr>=2.7",
-    "numpy>=1.24",
+    "paddlepaddle>=2.6,<3.0",
+    "paddleocr>=2.7,<3.0",
+    "numpy>=1.24,<2",
     "pyyaml>=6.0",
 ]
 
@@ -24,8 +24,12 @@ packages = ["src/package_watcher"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: integration tests that require heavy dependencies (PaddleOCR, YOLO)"]
 
 [dependency-groups]
 dev = [
     "pytest>=8.0",
 ]
+
+[tool.uv.sources]
+paddlepaddle = { url = "https://paddle-wheel.bj.bcebos.com/2.6.1/windows/windows-cpu-avx-mkl-vs2019/paddlepaddle-2.6.1-cp312-cp312-win_amd64.whl" }
