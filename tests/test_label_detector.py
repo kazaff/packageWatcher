@@ -1,6 +1,6 @@
-import numpy as np
+﻿import numpy as np
 import pytest
-from src.label_detector import LabelDetector
+from package_watcher.label_detector import LabelDetector
 
 
 class TestLabelDetector:

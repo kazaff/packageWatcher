@@ -1,8 +1,8 @@
-import numpy as np
+﻿import numpy as np
 import pytest
 import tempfile
 import os
-from src.roi_manager import ROIManager, ROIConfig
+from package_watcher.roi_manager import ROIManager, ROIConfig
 
 
 class TestROIConfig:

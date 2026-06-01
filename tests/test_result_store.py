@@ -1,8 +1,8 @@
-import json
+﻿import json
 import os
 import tempfile
 from datetime import datetime
-from src.result_store import ResultStore
+from package_watcher.result_store import ResultStore
 
 
 class TestResultStore:

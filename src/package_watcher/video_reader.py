@@ -1,4 +1,4 @@
-import re
+﻿import re
 import os
 from datetime import datetime, timedelta
 from typing import Generator

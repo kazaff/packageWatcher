@@ -1,6 +1,6 @@
-import pytest
+﻿import pytest
 from datetime import datetime
-from src.video_reader import VideoReader
+from package_watcher.video_reader import VideoReader
 
 
 class TestParseFilenameTime:

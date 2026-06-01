@@ -1,6 +1,6 @@
 ﻿import numpy as np
 import pytest
-from src.ocr_engine import OCREngine
+from package_watcher.ocr_engine import OCREngine
 
 
 class TestTrackingPatterns:

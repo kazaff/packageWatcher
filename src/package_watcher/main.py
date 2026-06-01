@@ -3,11 +3,11 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from src.video_reader import VideoReader
-from src.roi_manager import ROIManager
-from src.label_detector import LabelDetector
-from src.ocr_engine import OCREngine
-from src.result_store import ResultStore
+from package_watcher.video_reader import VideoReader
+from package_watcher.roi_manager import ROIManager
+from package_watcher.label_detector import LabelDetector
+from package_watcher.ocr_engine import OCREngine
+from package_watcher.result_store import ResultStore
 
 
 def main():
