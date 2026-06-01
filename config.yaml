@@ -1,0 +1,20 @@
+video:
+  sample_interval: 10
+
+rois:
+  - name: "це©з"
+    x: 200
+    y: 100
+    width: 400
+    height: 300
+
+yolo:
+  model_path: "models/label_detector.pt"
+  confidence: 0.5
+
+ocr:
+  min_confidence: 0.7
+
+output:
+  dir: "output"
+  save_screenshots: true
