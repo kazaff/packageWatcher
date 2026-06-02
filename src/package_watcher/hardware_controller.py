@@ -1,5 +1,8 @@
-"""USB relay light control via pyserial."""
+﻿"""USB relay light control via pyserial."""
+import logging
 import serial
+
+logger = logging.getLogger(__name__)
 
 
 class HardwareController:
@@ -7,18 +10,34 @@ class HardwareController:
         self._port = port
         self._channel = channel
         self._serial: serial.Serial | None = None
+        self._available: bool | None = None  # None = not tried yet
 
-    def _ensure_connected(self) -> serial.Serial:
+    def _ensure_connected(self) -> serial.Serial | None:
+        if self._available is False:
+            return None
         if self._serial is None or not self._serial.is_open:
-            self._serial = serial.Serial(self._port, timeout=1)
+            try:
+                self._serial = serial.Serial(self._port, timeout=1)
+                self._available = True
+            except serial.SerialException as e:
+                self._available = False
+                logger.warning(
+                    "Hardware relay not available on %s (channel %d): %s",
+                    self._port, self._channel, e,
+                )
+                return None
         return self._serial
 
     def light_on(self) -> None:
         ser = self._ensure_connected()
+        if ser is None:
+            return
         ser.write(self._build_command(True))
 
     def light_off(self) -> None:
         ser = self._ensure_connected()
+        if ser is None:
+            return
         ser.write(self._build_command(False))
 
     def _build_command(self, on: bool) -> bytes:

@@ -103,3 +103,64 @@ uv run uvicorn package_watcher.server:app --host 0.0.0.0 --port 8000
 curl http://localhost:8000/api/stations
 curl -X POST http://localhost:8000/api/check -H "Content-Type: application/json" -d '{"tracking_no":"TEST001"}'
 ```
+## Local E2E Testing
+
+The project includes a fully simulated local E2E environment that replaces real cameras and relay hardware with Docker-based RTSP server and ffmpeg test pattern streams.
+
+### Architecture (local dev)
+
+```
+ffmpeg (test pattern) ──RTSP──► mediamtx (Docker :8554) ──RTSP──► FastAPI (:8888)
+                                                                      ▲ HTTP
+                                                               Android Emulator
+                                                               (10.0.2.2:8888)
+```
+
+### Prerequisites
+
+| Component   | Verify                     |
+|------------|----------------------------|
+| Docker     | `docker ps`                |
+| ffmpeg     | `ffmpeg -version`          |
+| Android SDK| `%LOCALAPPDATA%\Android\Sdk` exists |
+| Gradle 8.7 | `C:\Gradle\gradle-8.7`     |
+| JDK 21     | `C:\Program Files\Android\Android Studio\jbr` |
+
+### One-Click Scripts (`scripts/`)
+
+| Script                          | Purpose                                      |
+|---------------------------------|----------------------------------------------|
+| `start_e2e_env.ps1`             | Start all services (RTSP + backend + emulator)|
+| `stop_e2e_env.ps1`              | Stop all services                             |
+| `build_and_install_apk.ps1`     | Build APK, install to emulator, launch app    |
+| `test_e2e.py`                   | CLI E2E test: check → start → stop through API|
+
+### Quick Start
+
+```powershell
+.\scripts\start_e2e_env.ps1           # 1. Start all services
+.\scripts\build_and_install_apk.ps1   # 2. Build & install APK
+uv run python scripts/test_e2e.py     # 3. Verify recording pipeline
+.\scripts\stop_e2e_env.ps1            # 4. Stop when done
+```
+
+### Key Config & Ports
+
+- **Backend config**: set `PW_CONFIG` env var to switch config files. Default: `config.yaml`. Test config: `config.test.yaml` (uses `localhost:8554` for RTSP, `COM99` fake serial port).
+- Ports: `8554` (mediamtx RTSP), `8888` (FastAPI), `5554` (emulator ADB).
+- Android app connects to `http://10.0.2.2:8888/` (emulator alias for host localhost).
+
+### Verification
+
+```powershell
+# Run unit tests (always first)
+uv run pytest tests/ -v
+
+# Run E2E recording test (requires start_e2e_env.ps1 running)
+uv run python scripts/test_e2e.py --duration 5
+
+# Check recorded video
+ls test_output/*.mp4
+```
+
+Full documentation: `docs/local-e2e-setup.md`

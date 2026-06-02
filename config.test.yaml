@@ -1,0 +1,12 @@
+stations:
+  station-1:
+    camera_rtsp: rtsp://localhost:8554/station-1
+    light_port: COM99
+    light_channel: 1
+  station-2:
+    camera_rtsp: rtsp://localhost:8554/station-2
+    light_port: COM99
+    light_channel: 2
+
+output_dir: test_output/
+database_path: test_data/trackings.db

@@ -11,6 +11,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.packagewatcher.app.models.*
 import kotlinx.coroutines.launch
 
 class RecordingFragment : Fragment() {
@@ -82,3 +83,4 @@ class RecordingFragment : Fragment() {
         handler.removeCallbacks(timerRunnable)
     }
 }
+

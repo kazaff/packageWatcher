@@ -1,4 +1,5 @@
 """FastAPI server with recording workflow routes."""
+import os
 import sqlite3
 from contextlib import asynccontextmanager
 
@@ -34,7 +35,8 @@ _db: sqlite3.Connection | None = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _config, _station_manager, _db
-    _config = load_config("config.yaml")
+    config_path = os.getenv("PW_CONFIG", "config.yaml")
+    _config = load_config(config_path)
     _station_manager = StationManager(_config)
     _db = init_db(_config["database_path"])
     yield
