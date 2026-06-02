@@ -10,23 +10,21 @@
 
 ## 硬件拓扑
 
-一台后端 PC 管理多个工位，每个工位有一套独立的 USB 摄像头 + 投射灯。
+一台后端 PC 管理多个工位，每个工位有一套独立的摄像头 + 投射灯。
 
 `
                          ┌─────────────────────────────────────┐
                          │        Python FastAPI Server         │
                          │         (一台 PC 控制全部)            │
                          │                                      │
-  Android App A ──HTTP──►│  config.yaml 预设工位:               │
-  Android App B ──HTTP──►│    station-1: camera=0, light=COM3   │
-  Android App C ──HTTP──►│    station-2: camera=1, light=COM4   │
-                         │    station-3: camera=2, light=COM5   │
-                         │                                      │
+  Android App A ──HTTP──►│  摄像头: RTSP 网络摄像头              │
+  Android App B ──HTTP──►│  投射灯: USB 继电器 → 220V LED 射灯  │
+  Android App C ──HTTP──►│                                      │
                          │  ┌──────────────────────────────┐   │
                          │  │ StationManager               │   │
-                         │  │  ├─ station-1: (cam0, COM3)  │   │
-                         │  │  ├─ station-2: (cam1, COM4)  │   │
-                         │  │  └─ station-3: (cam2, COM5)  │   │
+                         │  │  ├─ station-1                │   │
+                         │  │  ├─ station-2                │   │
+                         │  │  └─ station-3                │   │
                          │  └──────────────────────────────┘   │
                          └──┬──────────┬──────────┬────────────┘
                             │          │          │
@@ -35,18 +33,20 @@
 `
 
 - **Android 手机**：仅用于拍照识别条码/文字，不参与录制
-- **USB 摄像头**：每工位一个，固定安装，由后端控制录制
-- **投射灯**：每工位一个，后端通过串口控制开关
-- **后端 PC**：运行 FastAPI 服务，连接所有摄像头和投射灯
+- **摄像头**：RTSP 网络摄像头，每工位一个，通过局域网连接后端 PC
+- **投射灯**：220V LED 射灯，通过 USB 继电器模块控制开关
+  - 一个多路 USB 继电器模块插在后端 PC USB 口，识别为 COM 口
+  - 每路灯串联在继电器的常开触点上（火线通断）
+  - 所有工位共用一个继电器模块，靠通道号区分
 
 **关键设计原则：工位纯粹是硬件路由概念。** 单号是全局唯一的业务数据，与工位无关。App 选择工位只是为了告诉后端控制哪套硬件，check/trackings 等数据查询不感知工位。
 
 ## 用户操作流程
 
-### App 启动
+### App 启动（每次）
 
 1. App 调用 GET /api/stations 获取工位列表
-2. 用户选择工位（持久化到本地，后续自动使用）
+2. 用户选择工位（不持久化，每次启动都选）
 
 ### 场景一：新单号 → 开始录制
 
@@ -55,7 +55,7 @@
 3. App 调用 POST /api/check → 返回 {status: "new"}
 4. App 显示「开启录制」按钮
 5. 用户点击 → POST /api/start {station_id, tracking_no}
-6. 后端：开灯 → 启动对应工位摄像头录制 → 写入记录(status=recording)
+6. 后端：开灯 → 启动对应工位 RTSP 摄像头录制 → 写入记录(status=recording)
 7. App 显示「录制中...」+ 计时器
 
 ### 场景二：已有单号
@@ -173,15 +173,22 @@ CREATE INDEX idx_tracking_no ON trackings(tracking_no);
 `yaml
 stations:
   station-1:
-    camera_index: 0
+    camera_rtsp: "rtsp://192.168.1.10:554/stream"
     light_port: COM3
+    light_channel: 1
   station-2:
-    camera_index: 1
-    light_port: COM4
+    camera_rtsp: "rtsp://192.168.1.11:554/stream"
+    light_port: COM3
+    light_channel: 2
   station-3:
-    camera_index: 2
-    light_port: COM5
+    camera_rtsp: "rtsp://192.168.1.12:554/stream"
+    light_port: COM3
+    light_channel: 3
 `
+
+- camera_rtsp: 网络摄像头的 RTSP 流地址
+- light_port: USB 继电器模块的串口号（多工位共用）
+- light_channel: 继电器通道号（1, 2, 3...）
 
 ### StationManager
 
@@ -206,22 +213,31 @@ class Station:
 
 ### HardwareController
 
+通过 USB 继电器控制投射灯开关。
+
 `python
 class HardwareController:
-    def light_on(self) -> None   # 串口/GPIO 开灯
-    def light_off(self) -> None  # 串口/GPIO 关灯
+    def __init__(self, port: str, channel: int)
+    def light_on(self) -> None   # 串口发送开通道指令
+    def light_off(self) -> None  # 串口发送关通道指令
 `
+
+底层使用 pyserial，根据继电器模块协议发送对应通道的开关指令。
 
 ### RecordingManager
 
+通过 RTSP 流录制视频。
+
 `python
 class RecordingManager:
-    def __init__(self, camera_index=0, output_dir="output/")
+    def __init__(self, rtsp_url: str, output_dir="output/")
     def start(self, tracking_no: str) -> None    # 启动后台录制线程
     def stop(self) -> VideoSegment               # 停止录制，返回文件信息
     @property
     def is_recording(self) -> bool
 `
+
+使用 cv2.VideoCapture(rtsp_url) 读取视频流，后台线程持续写入 MP4 文件。
 
 ### /api/check 内部流程
 
@@ -231,7 +247,7 @@ class RecordingManager:
 
 ### /api/start 内部流程
 
-1. 查询 trackings 表，若 status=done → 拒绝（需用户确认"重新录制"）
+1. 查询 trackings 表，若 status=done → 允许覆盖（重新录制场景）
 2. station = station_manager.get_station(station_id)
 3. 检查 station.is_recording → 若已在录制则拒绝
 4. station.hardware.light_on()
@@ -249,15 +265,15 @@ class RecordingManager:
 
 ## Android App
 
-仅两个页面，功能聚焦在录制工作流：
+三个页面，每次启动都需选择工位：
 
 | 页面 | 功能 |
 |------|------|
-| 工位选择 | App 启动时调用 GET /api/stations，用户选择工位（持久化） |
+| 工位选择 | 启动时调用 GET /api/stations，用户选择工位（不持久化） |
 | 扫码识别 | 摄像头预览 → OCR/条码提取单号 → 调用 /api/check → 显示对应按钮 |
-| 录制中 | 显示单号 + 录制计时 +「停止录制」按钮 |
+| 录制中 | 显示单号 + 录制计时 + 「停止录制」按钮 |
 
-**不包含**单号列表管理功能——该功能由 Web 管理端提供。
+页面流转：启动 → 工位选择 → 扫码识别 ⇄ 录制中
 
 ## Web 管理端（后续实现）
 
@@ -272,9 +288,10 @@ class RecordingManager:
 | 层 | 技术 |
 |----|------|
 | 后端框架 | Python FastAPI |
-| 视频录制 | OpenCV (cv2) |
+| 视频录制 | OpenCV (cv2) + RTSP |
 | 数据库 | SQLite |
-| 硬件控制 | pyserial / GPIO |
+| 灯控硬件 | USB 多路继电器模块 + pyserial |
+| 灯具 | 220V LED 射灯（串联继电器常开端） |
 | Android OCR | ML Kit Text Recognition 或 PaddleOCR 移动版 |
 | Android 网络 | Retrofit / OkHttp |
 | Web 管理端 | 纯 HTML/JS（由 FastAPI 托管） |
