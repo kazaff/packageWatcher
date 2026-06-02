@@ -38,6 +38,7 @@
   - 一个多路 USB 继电器模块插在后端 PC USB 口，识别为 COM 口
   - 每路灯串联在继电器的常开触点上（火线通断）
   - 所有工位共用一个继电器模块，靠通道号区分
+  - **灯作为录制状态指示灯**：先启动录制，成功后亮灯；停止时先关灯，再停止录制
 
 **关键设计原则：工位纯粹是硬件路由概念。** 单号是全局唯一的业务数据，与工位无关。App 选择工位只是为了告诉后端控制哪套硬件，check/trackings 等数据查询不感知工位。
 
@@ -55,7 +56,7 @@
 3. App 调用 POST /api/check → 返回 {status: "new"}
 4. App 显示「开启录制」按钮
 5. 用户点击 → POST /api/start {station_id, tracking_no}
-6. 后端：开灯 → 启动对应工位 RTSP 摄像头录制 → 写入记录(status=recording)
+6. 后端：连接 RTSP → 启动录制 → **亮灯**（录制正常开启的信号）
 7. App 显示「录制中...」+ 计时器
 
 ### 场景二：已有单号
@@ -66,7 +67,8 @@
 ### 停止录制
 
 - 用户点击「停止录制」按钮，或再次扫码同一单号
-- POST /api/stop {station_id, tracking_no} → 后端：停止录制 → 关灯 → 绑定视频 → status=done
+- POST /api/stop {station_id, tracking_no}
+- 后端：**关灯** → 停止录制 → 绑定视频 → status=done
 
 ## API 设计
 
@@ -247,21 +249,29 @@ class RecordingManager:
 
 ### /api/start 内部流程
 
-1. 查询 trackings 表，若 status=done → 允许覆盖（重新录制场景）
+`
+1. 查询 trackings，若 status=done → 允许覆盖（重新录制场景）
 2. station = station_manager.get_station(station_id)
 3. 检查 station.is_recording → 若已在录制则拒绝
-4. station.hardware.light_on()
-5. station.recording.start(tracking_no)
+4. station.recording.start(tracking_no)   ← 先启动录制
+5. station.hardware.light_on()            ← 录制成功后再亮灯
 6. UPSERT trackings SET status='recording'
 7. 返回 {status: "recording"}
+`
+
+> **灯作为录制状态信号**：亮灯 = 录制已正常开启。先确保 RTSP 流连接成功并开始写入视频帧，再亮灯，让员工通过灯光快速确认录制状态。
 
 ### /api/stop 内部流程
 
+`
 1. station = station_manager.get_station(station_id)
-2. segment = station.recording.stop()
-3. station.hardware.light_off()
+2. station.hardware.light_off()           ← 先关灯（信号：录制结束）
+3. segment = station.recording.stop()     ← 再停止录制
 4. UPDATE trackings SET status='done', videos 追加 segment
 5. 返回 {status: "done", videos: [...]}
+`
+
+> 关灯 = 录制结束。先灭灯给员工明确信号，再停止录制线程释放资源。
 
 ## Android App
 
