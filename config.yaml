@@ -1,20 +1,12 @@
-﻿video:
-  sample_interval: 10
+﻿stations:
+  station-1:
+    camera_rtsp: "rtsp://192.168.1.10:554/stream"
+    light_port: COM3
+    light_channel: 1
+  station-2:
+    camera_rtsp: "rtsp://192.168.1.11:554/stream"
+    light_port: COM3
+    light_channel: 2
 
-rois:
-  - name: "door"
-    x: 200
-    y: 100
-    width: 400
-    height: 300
-
-yolo:
-  model_path: "models/label_detector.pt"
-  confidence: 0.5
-
-ocr:
-  min_confidence: 0.7
-
-output:
-  dir: "output"
-  save_screenshots: true
+output_dir: output/
+database_path: data/trackings.db
