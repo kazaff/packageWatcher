@@ -68,7 +68,7 @@
 
 - 用户点击「停止录制」按钮，或再次扫码同一单号
 - POST /api/stop {station_id, tracking_no}
-- 后端：**关灯** → 停止录制 → 绑定视频 → status=done
+- 后端：停止录制 → **关灯** → 绑定视频 → status=done
 
 ## API 设计
 
@@ -95,7 +95,8 @@
 |--------|------|----------|
 | 
 ew | 从未录制 | 「开启录制」 |
-| ecording | 正在录制中 | 「停止录制」 |
+| 
+ecording | 正在录制中 | 「停止录制」 |
 | done | 已录制完成 | 「重新录制」 |
 
 ### POST /api/start
@@ -265,13 +266,13 @@ class RecordingManager:
 
 `
 1. station = station_manager.get_station(station_id)
-2. station.hardware.light_off()           ← 先关灯（信号：录制结束）
-3. segment = station.recording.stop()     ← 再停止录制
+2. segment = station.recording.stop()     ← 先停止录制
+3. station.hardware.light_off()           ← 再关灯（确认停止成功）
 4. UPDATE trackings SET status='done', videos 追加 segment
 5. 返回 {status: "done", videos: [...]}
 `
 
-> 关灯 = 录制结束。先灭灯给员工明确信号，再停止录制线程释放资源。
+> 灯亮 = 录制进行中。录制完全停止并确认后，再关灯。
 
 ## Android App
 
