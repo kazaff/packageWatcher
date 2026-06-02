@@ -1,1 +1,2 @@
-"""PackageWatcher - Video analysis for package label detection."""
+﻿# PackageWatcher - multi-station package recording system
+
