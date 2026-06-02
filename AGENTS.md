@@ -1,82 +1,90 @@
-﻿# AGENTS.md — PackageWatcher
+﻿# AGENTS.md - PackageWatcher
 
 > AI agent instructions for the PackageWatcher codebase.
 
 ## Project Summary
 
-PackageWatcher is an offline video analysis pipeline that detects package labels (waybills) in video frames using YOLOv8, extracts tracking numbers via PaddleOCR, and records timestamped results to JSON. The pipeline runs as a single CLI command (`uv run package-watcher analyze`).
+PackageWatcher is a multi-station package recording system. An Android app scans package tracking numbers via barcode/OCR, a Python FastAPI backend controls RTSP cameras and USB relay lights, and records video segments bound to each tracking number.
 
 ## Tech Stack
 
-- **Python** 3.12+
-- **uv** for dependency management
-- **OpenCV** (cv2) for video reading and image manipulation
-- **YOLOv8** (ultralytics) for label detection
-- **PaddleOCR** for optical character recognition
-- **PyYAML** for configuration
+- **Python** 3.12+ with **uv** for dependency management
+- **FastAPI** for REST API backend
+- **SQLite** for data persistence
+- **pyserial** for USB relay light control
+- **ffmpeg** (subprocess) for RTSP video recording
 - **pytest** for testing
-- **numpy** throughout for array operations
+- **Android**: Kotlin, CameraX, ML Kit Barcode Scanning, Retrofit
 
 ## Code Architecture
 
-The data flow is a strict pipeline:
-
 ```
-Video file → VideoReader.frames() → ROIManager.crop_rois() → LabelDetector.detect() → OCREngine.extract_tracking_number() → ResultStore.save()
+Android App (Kotlin)          Python Backend (FastAPI)
+─────────────────────         ────────────────────────
+StationSelectFragment ──GET /api/stations──►
+ScanFragment          ──POST /api/check ──►  SQLite (trackings)
+                      ──POST /api/start ──►  StationManager
+RecordingFragment     ──POST /api/stop ───►    ├─ HardwareController (relay)
+                                              └─ RecordingManager (ffmpeg)
 ```
 
-Each module is a single class in a single file under `src/package_watcher/`:
+### Backend Modules (`src/package_watcher/`)
 
 | Module | Class | Responsibility |
 |--------|-------|----------------|
-| `src/package_watcher/video_reader.py` | `VideoReader` | Open video, yield sampled frames with computed real timestamps |
-| `src/package_watcher/roi_manager.py` | `ROIManager`, `ROIConfig` | Load ROI definitions from YAML, crop frames to ROI sub-images |
-| `src/package_watcher/label_detector.py` | `LabelDetector` | Run YOLO inference on an image, return detected label bounding boxes |
-| `src/package_watcher/ocr_engine.py` | `OCREngine` | Run PaddleOCR on a label crop, regex-match tracking numbers |
-| `src/package_watcher/result_store.py` | `ResultStore` | Append results to JSON, deduplicate (same number within 30s), save screenshots |
-| `src/package_watcher/main.py` | (CLI functions) | Parse args, wire modules together, print progress |
+| `config.py` | - | Load `config.yaml`, return typed `AppConfig` |
+| `db.py` | - | SQLite init, CRUD for `trackings` table |
+| `models.py` | (Pydantic) | API request/response models |
+| `hardware_controller.py` | `HardwareController` | USB relay light on/off via pyserial |
+| `recording_manager.py` | `RecordingManager` | ffmpeg subprocess RTSP recording |
+| `station_manager.py` | `StationManager`, `Station` | Per-station orchestration |
+| `server.py` | (FastAPI routes) | API endpoints, wiring |
+
+### Android Modules (`android/`)
+
+| File | Responsibility |
+|------|---------------|
+| `MainActivity.kt` | App entry, fragment navigation |
+| `StationSelectFragment.kt` | Station list + selection |
+| `ScanFragment.kt` | Camera preview + barcode scanning |
+| `RecordingFragment.kt` | Recording status + stop button |
+| `ApiService.kt` | Retrofit API interface |
+| `RetrofitClient.kt` | Retrofit singleton |
+| `models/Models.kt` | Kotlin data classes |
 
 ## Coding Conventions
 
 - **Python 3.12+ type hints required** on all public method signatures.
-- **Single-responsibility classes**: each module owns one concept. Keep modules under ~150 lines.
-- **No hardcoded paths**: all paths come from `config.yaml` or CLI args.
-- **Lazy initialization**: heavyweight dependencies (PaddleOCR) are loaded on first use, not at import time.
-- **Error handling**: raise specific exceptions (`FileNotFoundError`, `ValueError`) for recoverable config errors. Let unexpected errors propagate naturally.
-- **Test against the public API**: write tests through class constructors and methods; do not test private internals.
-- **Tests use `tmp_path` or `tempfile`** fixtures for isolation; never write to real project directories in tests.
-- **Deduplication**: `ResultStore` uses a 30-second window. Same tracking number within that window is skipped.
-- **Prefer generator patterns** for streaming data (see `VideoReader.frames()`).
-- **No print-based logging in library modules** — only `main.py` prints to stdout/stderr.
-- **Import style**: use `from package_watcher.xxx import ClassName` for all internal imports.
+- **Single-responsibility classes**: each module owns one concept.
+- **No hardcoded paths**: all paths from `config.yaml`.
+- **Lazy initialization**: serial port opened on first use.
+- **Tests use `tmp_path`/`tempfile`**: never write to real paths.
+- **Import style**: `from package_watcher.xxx import ClassName`.
+- **ffmpeg graceful stop**: send `q` to stdin, wait 10s, force kill on timeout.
 
-## Project Structure
+## Key Design Decisions
 
-```
-packageWatcher/
-├── src/
-│   └── package_watcher/     # Application package
-│       ├── __init__.py
-│       ├── main.py           # CLI entry, module wiring
-│       ├── video_reader.py   # Video I/O + timestamp parsing
-│       ├── roi_manager.py    # ROI config + cropping
-│       ├── label_detector.py # YOLO detection
-│       ├── ocr_engine.py     # PaddleOCR + regex matching
-│       └── result_store.py   # JSON persistence + dedup
-├── tests/                    # pytest tests
-│   ├── test_video_reader.py
-│   ├── test_roi_manager.py
-│   ├── test_label_detector.py
-│   ├── test_ocr_engine.py
-│   └── test_result_store.py
-├── config.yaml               # Default configuration
-├── docs/superpowers/
-│   ├── specs/                # Design documents
-│   └── plans/                # Implementation plans
-├── models/                   # YOLO model files (gitignored)
-├── output/                   # Runtime results (gitignored)
-├── pyproject.toml            # uv project config + entry point
-└── uv.lock                   # Locked dependencies
+1. **Station is hardware routing only**: station_id only in start/stop APIs, not in data model.
+2. **Light as recording indicator**: light_on() after recording confirmed; light_off() after video bound.
+3. **RTSP cameras**: network cameras over RTSP, not USB direct.
+4. **USB relay module**: multi-channel relay on one COM port, each channel = one station light.
+5. **ffmpeg over OpenCV**: more reliable for RTSP streams, graceful stop via stdin.
+
+## Config Format (`config.yaml`)
+
+```yaml
+stations:
+  station-1:
+    camera_rtsp: "rtsp://192.168.1.10:554/stream"
+    light_port: COM3
+    light_channel: 1
+  station-2:
+    camera_rtsp: "rtsp://192.168.1.11:554/stream"
+    light_port: COM3
+    light_channel: 2
+
+output_dir: output/
+database_path: data/trackings.db
 ```
 
 ## Running Commands
@@ -88,21 +96,10 @@ uv sync
 # Run all tests
 uv run pytest tests/ -v
 
-# Run a single test file
-uv run pytest tests/test_video_reader.py -v
+# Start backend server
+uv run uvicorn package_watcher.server:app --host 0.0.0.0 --port 8000
 
-# Show CLI help
-uv run package-watcher --help
-uv run package-watcher analyze --help
-
-# Analyze a video
-uv run package-watcher analyze video.mp4
-uv run package-watcher analyze video.mp4 --start-time "2026-06-01 14:00:00"
+# Test API
+curl http://localhost:8000/api/stations
+curl -X POST http://localhost:8000/api/check -H "Content-Type: application/json" -d '{"tracking_no":"TEST001"}'
 ```
-
-## Key Decisions
-
-1. **Detect labels directly (not boxes)**: The YOLO model targets package waybills (white stickers with barcodes) rather than cardboard boxes. This skips a two-stage detection pipeline.
-2. **Filename-based timestamps**: Start time is parsed from the video filename (`YYYYMMDD_HHMMSS` or `YYYYMMDDHHMMSS`), with `--start-time` as fallback.
-3. **Regex-based tracking number extraction**: After OCR, tracking numbers are matched against known carrier patterns (SF, YT, JD, ZTO, etc.) before a generic 13-18 digit fallback.
-4. **Dedup, not dedup-by-default-off**: Duplicate detection is always on with a hardcoded 30s window to avoid noise from consecutive frames.
