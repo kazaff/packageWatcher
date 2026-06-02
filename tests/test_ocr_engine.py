@@ -26,6 +26,13 @@ class TestTrackingPatterns:
         result = self.engine._match_tracking_number("text SF1234567890123 noise")
         assert result == "SF1234567890123"
 
+
+    def test_international_waybill_hyphenated(self):
+        assert self.engine._match_tracking_number("832-H18-00 117") == "832-H18-00 117"
+
+    def test_international_waybill_no_space(self):
+        assert self.engine._match_tracking_number("832-H18-00117") == "832-H18-00117"
+
     def test_no_match_returns_none(self):
         assert self.engine._match_tracking_number("no tracking here") is None
 
@@ -78,6 +85,25 @@ class TestOCREngineIntegration:
         assert r1 == "SF1234567890123"
         assert r2 == "YT1234567890123"
         assert self.engine._ocr is not None
+
+
+    @pytest.mark.slow
+    def test_real_test1_waybill(self):
+        """Test OCR on test1.png fixture - international waybill format."""
+        import os
+        from PIL import Image
+        import numpy as np
+
+        fixture_path = os.path.join(
+            os.path.dirname(__file__), "fixtures", "labels", "test1.png"
+        )
+        if not os.path.exists(fixture_path):
+            pytest.skip(f"Test1 fixture not found: {fixture_path}")
+
+        image = np.array(Image.open(fixture_path))
+        result = self.engine.extract_tracking_number(image)
+        print(f"OCR result: {result}")
+        assert result == "832-H18-00 117", f"Expected 832-H18-00 117, got {result}"
 
     @pytest.mark.slow
     def test_real_sf_waybill(self):
