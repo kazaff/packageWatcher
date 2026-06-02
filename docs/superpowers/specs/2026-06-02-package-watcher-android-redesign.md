@@ -138,7 +138,7 @@
 
 仅一张表，单号全局唯一：
 
-`sql
+```sql
 CREATE TABLE trackings (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     tracking_no     TEXT NOT NULL UNIQUE,
@@ -153,7 +153,7 @@ CREATE INDEX idx_tracking_no ON trackings(tracking_no);
 
 videos JSON 结构：
 
-`json
+```json
 [
   {
     "file": "output/20260602_143000_SF123456.mp4",
@@ -171,7 +171,7 @@ videos JSON 结构：
 
 ### config.yaml
 
-`yaml
+```yaml
 stations:
   station-1:
     camera_rtsp: "rtsp://192.168.1.10:554/stream"
@@ -195,7 +195,7 @@ stations:
 
 启动时根据 config.yaml 创建所有工位实例。每个工位持有独立的 HardwareController 和 RecordingManager。
 
-`python
+```python
 class StationManager:
     def __init__(self, config: dict)
     def get_station(self, station_id: str) -> Station
@@ -216,7 +216,7 @@ class Station:
 
 通过 USB 继电器控制投射灯开关。
 
-`python
+```python
 class HardwareController:
     def __init__(self, port: str, channel: int)
     def light_on(self) -> None   # 串口发送开通道指令
@@ -229,16 +229,19 @@ class HardwareController:
 
 通过 RTSP 流录制视频。
 
-`python
+```python
 class RecordingManager:
     def __init__(self, rtsp_url: str, output_dir=\"output/\")
     def start(self, tracking_no: str) -> None    # subprocess.Popen ffmpeg
-    def stop(self) -> VideoSegment               # 终止 ffmpeg 进程，返回文件信息
+    def stop(self) -> VideoSegment               # 发 'q' 到 ffmpeg stdin 优雅退出
     @property
     def is_recording(self) -> bool
 ```
 
-使用 `subprocess` 调用 ffmpeg 从 RTSP 流录制为 MP4 文件，\`stop()\` 时终止 ffmpeg 进程。
+使用 `subprocess.Popen` 调用 ffmpeg，`start()` 时启动进程从 RTSP 流录制 MP4。
+
+`stop()` 时向 ffmpeg stdin 发送 `q` 使其优雅退出（自动完成 MP4 封包），避免 `kill` 导致视频损坏。若超时未退出再强制终止。
+
 
 ### /api/check 内部流程
 
