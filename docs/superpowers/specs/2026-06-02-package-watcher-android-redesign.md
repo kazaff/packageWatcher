@@ -10,33 +10,43 @@
 
 ## 硬件拓扑
 
+一台后端 PC 管理多个工位，每个工位有一套独立的 USB 摄像头 + 投射灯。
+
 `
-┌─────────────────┐     HTTP/JSON      ┌─────────────────────────────┐
-│   Android App    │ ◄────────────────► │     Python FastAPI Server    │
-│   (拍照+条码OCR) │                    │                              │
-│                  │                    │  /api/check  /api/start      │
-│                  │                    │  /api/stop   /api/trackings  │
-└─────────────────┘                    │                              │
-                                       │  ┌──────────────────────┐   │
-┌─────────────────┐                    │  │ HardwareController   │   │
-│   投射灯 💡      │ ◄──── 串口 ────── │  │ (串口/GPIO)          │   │
-└─────────────────┘                    │  └──────────────────────┘   │
-                                       │  ┌──────────────────────┐   │
-┌─────────────────┐                    │  │ RecordingManager     │   │
-│  USB 摄像头 📹   │ ◄──── USB ─────── │  │ (OpenCV → .mp4)      │   │
-└─────────────────┘                    │  └──────────────────────┘   │
-                                       │  ┌──────────────────────┐   │
-                                       │  │ SQLite (trackings)   │   │
-                                       │  └──────────────────────┘   │
-                                       └─────────────────────────────┘
+                         ┌─────────────────────────────────────┐
+                         │        Python FastAPI Server         │
+                         │         (一台 PC 控制全部)            │
+                         │                                      │
+  Android App A ──HTTP──►│  config.yaml 预设工位:               │
+  Android App B ──HTTP──►│    station-1: camera=0, light=COM3   │
+  Android App C ──HTTP──►│    station-2: camera=1, light=COM4   │
+                         │    station-3: camera=2, light=COM5   │
+                         │                                      │
+                         │  ┌──────────────────────────────┐   │
+                         │  │ StationManager               │   │
+                         │  │  ├─ station-1: (cam0, COM3)  │   │
+                         │  │  ├─ station-2: (cam1, COM4)  │   │
+                         │  │  └─ station-3: (cam2, COM5)  │   │
+                         │  └──────────────────────────────┘   │
+                         └──┬──────────┬──────────┬────────────┘
+                            │          │          │
+                     💡📹    │    💡📹  │    💡📹  │
+                    station-1   station-2   station-3
 `
 
 - **Android 手机**：仅用于拍照识别条码/文字，不参与录制
-- **USB 摄像头**：固定安装，由后端控制录制
-- **投射灯**：后端通过串口/GPIO 控制开关
-- **后端 PC**：运行 FastAPI 服务，连接摄像头和投射灯
+- **USB 摄像头**：每工位一个，固定安装，由后端控制录制
+- **投射灯**：每工位一个，后端通过串口控制开关
+- **后端 PC**：运行 FastAPI 服务，连接所有摄像头和投射灯
+
+**关键设计原则：工位纯粹是硬件路由概念。** 单号是全局唯一的业务数据，与工位无关。App 选择工位只是为了告诉后端控制哪套硬件，check/trackings 等数据查询不感知工位。
 
 ## 用户操作流程
+
+### App 启动
+
+1. App 调用 GET /api/stations 获取工位列表
+2. 用户选择工位（持久化到本地，后续自动使用）
 
 ### 场景一：新单号 → 开始录制
 
@@ -44,8 +54,8 @@
 2. App 通过 OCR/条码识别提取单号
 3. App 调用 POST /api/check → 返回 {status: "new"}
 4. App 显示「开启录制」按钮
-5. 用户点击 → POST /api/start
-6. 后端：开灯 → 启动摄像头录制 → 写入记录(status=recording)
+5. 用户点击 → POST /api/start {station_id, tracking_no}
+6. 后端：开灯 → 启动对应工位摄像头录制 → 写入记录(status=recording)
 7. App 显示「录制中...」+ 计时器
 
 ### 场景二：已有单号
@@ -56,36 +66,59 @@
 ### 停止录制
 
 - 用户点击「停止录制」按钮，或再次扫码同一单号
-- POST /api/stop → 后端：停止录制 → 关灯 → 绑定视频 → status=done
+- POST /api/stop {station_id, tracking_no} → 后端：停止录制 → 关灯 → 绑定视频 → status=done
 
 ## API 设计
 
 所有接口使用 JSON，Base URL 为后端服务地址。
 
+### GET /api/stations
+
+返回可用工位列表。
+
+`
+响应: ["station-1", "station-2", "station-3"]
+`
+
 ### POST /api/check
+
+查询单号状态（全局，不感知工位）。
 
 `
 请求: {tracking_no: "SF1234567890"}
 响应: {status: "new" | "recording" | "done", tracking_no: "SF1234567890"}
 `
 
+| status | 含义 | App 显示 |
+|--------|------|----------|
+| 
+ew | 从未录制 | 「开启录制」 |
+| ecording | 正在录制中 | 「停止录制」 |
+| done | 已录制完成 | 「重新录制」 |
+
 ### POST /api/start
 
+开始录制（需要工位 ID 来定位硬件）。
+
 `
-请求: {tracking_no: "SF1234567890"}
+请求: {station_id: "station-1", tracking_no: "SF1234567890"}
 响应: {status: "recording" | "exists" | "already_recording", tracking_no: "SF1234567890"}
 `
 
-同一时间只能有一个单号在录制。若已有单号 status=recording，返回 lready_recording。
+该工位同一时间只能有一个单号在录制。
 
 ### POST /api/stop
 
+停止录制（需要工位 ID 来定位硬件）。
+
 `
-请求: {tracking_no: "SF1234567890"}
+请求: {station_id: "station-1", tracking_no: "SF1234567890"}
 响应: {status: "done", tracking_no: "SF1234567890", videos: [...]}
 `
 
 ### GET /api/trackings
+
+单号列表（全局，支持搜索和分页）。
 
 `
 参数: q (搜索关键词, LIKE 匹配), page (默认1), size (默认20, 最大100)
@@ -102,7 +135,7 @@
 
 ## 数据模型 (SQLite)
 
-仅一张表：
+仅一张表，单号全局唯一：
 
 `sql
 CREATE TABLE trackings (
@@ -135,6 +168,42 @@ CREATE INDEX idx_tracking_no ON trackings(tracking_no);
 
 ## 后端模块
 
+### config.yaml
+
+`yaml
+stations:
+  station-1:
+    camera_index: 0
+    light_port: COM3
+  station-2:
+    camera_index: 1
+    light_port: COM4
+  station-3:
+    camera_index: 2
+    light_port: COM5
+`
+
+### StationManager
+
+启动时根据 config.yaml 创建所有工位实例。每个工位持有独立的 HardwareController 和 RecordingManager。
+
+`python
+class StationManager:
+    def __init__(self, config: dict)
+    def get_station(self, station_id: str) -> Station
+    def list_stations(self) -> list[str]
+
+class Station:
+    hardware: HardwareController
+    recording: RecordingManager
+
+    def start_recording(self, tracking_no: str) -> None
+    def stop_recording(self) -> VideoSegment
+
+    @property
+    def is_recording(self) -> bool
+`
+
 ### HardwareController
 
 `python
@@ -154,20 +223,29 @@ class RecordingManager:
     def is_recording(self) -> bool
 `
 
+### /api/check 内部流程
+
+1. 查询 trackings 表 WHERE tracking_no = ?
+2. 未找到 → 返回 {status: "new"}
+3. 找到 → 返回对应 status
+
 ### /api/start 内部流程
 
-1. 检查是否已有 recording 状态记录 → 拒绝
-2. hardware.light_on()
-3. ecording.start(tracking_no)
-4. UPSERT trackings SET status='recording'
-5. 返回 {status: "recording"}
+1. 查询 trackings 表，若 status=done → 拒绝（需用户确认"重新录制"）
+2. station = station_manager.get_station(station_id)
+3. 检查 station.is_recording → 若已在录制则拒绝
+4. station.hardware.light_on()
+5. station.recording.start(tracking_no)
+6. UPSERT trackings SET status='recording'
+7. 返回 {status: "recording"}
 
 ### /api/stop 内部流程
 
-1. segment = recording.stop()
-2. hardware.light_off()
-3. UPDATE trackings SET status='done', videos 追加 segment
-4. 返回 {status: "done", videos: [...]}
+1. station = station_manager.get_station(station_id)
+2. segment = station.recording.stop()
+3. station.hardware.light_off()
+4. UPDATE trackings SET status='done', videos 追加 segment
+5. 返回 {status: "done", videos: [...]}
 
 ## Android App
 
@@ -175,6 +253,7 @@ class RecordingManager:
 
 | 页面 | 功能 |
 |------|------|
+| 工位选择 | App 启动时调用 GET /api/stations，用户选择工位（持久化） |
 | 扫码识别 | 摄像头预览 → OCR/条码提取单号 → 调用 /api/check → 显示对应按钮 |
 | 录制中 | 显示单号 + 录制计时 +「停止录制」按钮 |
 
@@ -204,8 +283,8 @@ class RecordingManager:
 
 **当前轮次实现：**
 
-1. Python 后端：FastAPI + SQLite + HardwareController + RecordingManager
-2. Android App：扫码识别 + 录制控制
+1. Python 后端：FastAPI + SQLite + StationManager + HardwareController + RecordingManager
+2. Android App：工位选择 + 扫码识别 + 录制控制
 3. 端到端联调
 
 **后续实现：**
