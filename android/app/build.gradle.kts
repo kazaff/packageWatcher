@@ -1,4 +1,4 @@
-﻿plugins {
+plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
@@ -11,8 +11,10 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+        // BACKEND_HOST: use 192.168.1.168 for LDPlayer, 10.0.2.2 for AVD
+        buildConfigField("String", "BACKEND_HOST", "\"192.168.1.168\"")
     }
-    buildFeatures { viewBinding = true }
+    buildFeatures { viewBinding = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -1,4 +1,4 @@
-package com.packagewatcher.app
+﻿package com.packagewatcher.app
 
 import android.os.Bundle
 import android.os.Handler
@@ -6,21 +6,20 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.packagewatcher.app.databinding.FragmentRecordingBinding
 import com.packagewatcher.app.models.*
 import kotlinx.coroutines.launch
 
 class RecordingFragment : Fragment() {
 
+    private var _binding: FragmentRecordingBinding? = null
+    private val binding get() = _binding!!
+
     private lateinit var stationId: String
     private lateinit var trackingNo: String
-    private lateinit var stationBadgeText: TextView
-    private lateinit var trackingNoText: TextView
-    private lateinit var timerText: TextView
     private var elapsedSeconds = 0
     private val handler = Handler(Looper.getMainLooper())
     private val timerRunnable = object : Runnable {
@@ -28,7 +27,7 @@ class RecordingFragment : Fragment() {
             elapsedSeconds++
             val min = elapsedSeconds / 60
             val sec = elapsedSeconds % 60
-            timerText.text = String.format("%02d:%02d", min, sec)
+            binding.timerText.text = String.format("%02d:%02d", min, sec)
             handler.postDelayed(this, 1000)
         }
     }
@@ -52,21 +51,17 @@ class RecordingFragment : Fragment() {
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
-    ): View = inflater.inflate(R.layout.fragment_recording, container, false)
+    ): View {
+        _binding = FragmentRecordingBinding.inflate(inflater, container, false)
+        return binding.root
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        stationBadgeText = view.findViewById(R.id.stationBadgeText)
-        trackingNoText = view.findViewById(R.id.trackingNoText)
-        timerText = view.findViewById(R.id.timerText)
-
-        stationBadgeText.text = stationId
-        trackingNoText.text = trackingNo
+        binding.stationBadgeText.text = stationId
+        binding.trackingNoText.text = trackingNo
         handler.post(timerRunnable)
-
-        view.findViewById<Button>(R.id.stopButton).setOnClickListener {
-            stopRecording()
-        }
+        binding.stopButton.setOnClickListener { stopRecording() }
     }
 
     private fun stopRecording() {
@@ -75,11 +70,13 @@ class RecordingFragment : Fragment() {
                 val resp = RetrofitClient.api.stop(StopRequest(stationId, trackingNo))
                 if (resp.status == "done") {
                     handler.removeCallbacks(timerRunnable)
-                    Toast.makeText(requireContext(), "录制完成", Toast.LENGTH_SHORT).show()
-                    parentFragmentManager.popBackStack()
+                    Toast.makeText(requireContext(), "\u5F55\u5236\u5B8C\u6210", Toast.LENGTH_SHORT).show()
+                    parentFragmentManager.beginTransaction()
+                        .replace(R.id.container, ScanFragment.newInstance(stationId))
+                        .commit()
                 }
             } catch (e: Exception) {
-                Toast.makeText(requireContext(), "停止失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), "\u505C\u6B62\u5931\u8D25: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -87,5 +84,6 @@ class RecordingFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         handler.removeCallbacks(timerRunnable)
+        _binding = null
     }
 }
