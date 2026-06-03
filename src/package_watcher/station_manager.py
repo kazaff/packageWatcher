@@ -1,4 +1,4 @@
-﻿"""StationManager: orchestrates per-station hardware and recording."""
+"""StationManager: orchestrates per-station hardware and recording."""
 from package_watcher.config import AppConfig
 from package_watcher.hardware_controller import HardwareController
 from package_watcher.recording_manager import RecordingManager
@@ -33,6 +33,9 @@ class Station:
         return self.recording.is_recording
 
     def close(self) -> None:
+        if self.is_recording:
+            self.recording.stop()
+        self.hardware.light_off()
         self.hardware.close()
 
 
