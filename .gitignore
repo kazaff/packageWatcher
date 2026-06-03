@@ -32,8 +32,6 @@ tests/__pycache__/
 # Test artifacts (local E2E)
 test_data/
 test_output/
-tests/images
-tests/videos
 
 # Android build outputs
 android/app/build/
