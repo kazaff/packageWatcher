@@ -1,4 +1,4 @@
-<#
+ï»¿<#
 .SYNOPSIS
     Start all services for PackageWatcher local E2E environment.
 .DESCRIPTION
@@ -15,7 +15,7 @@ Write-Host " PackageWatcher E2E Environment Starter" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
-# ©¤©¤ 1. Docker (mediamtx) ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+# â”€â”€ 1. Docker (mediamtx) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 Write-Host "[1/4] Starting RTSP server (mediamtx)..." -ForegroundColor Yellow
 
 $existing = docker ps -a --filter "name=pwatcher-rtsp" --format "{{.Status}}" 2>$null
@@ -30,24 +30,24 @@ if ($existing -match "Up") {
 }
 Start-Sleep 2
 
-# ©¤©¤ 2. ffmpeg RTSP streams ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+# â”€â”€ 2. ffmpeg RTSP streams â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 Write-Host "[2/4] Starting RTSP test streams..." -ForegroundColor Yellow
 
 Get-Process -Name ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep 1
 
-cmd /c 'start /B ffmpeg -re -f lavfi -i testsrc2=size=640x360:rate=15 -c:v libx264 -preset ultrafast -tune zerolatency -g 15 -maxrate 500k -bufsize 500k -rtsp_transport tcp -f rtsp rtsp://127.0.0.1:8554/station-1 > NUL 2>&1'
-cmd /c 'start /B ffmpeg -re -f lavfi -i testsrc2=size=640x360:rate=15 -c:v libx264 -preset ultrafast -tune zerolatency -g 15 -maxrate 500k -bufsize 500k -rtsp_transport tcp -f rtsp rtsp://127.0.0.1:8554/station-2 > NUL 2>&1'
+cmd /c 'start /B ffmpeg -stream_loop -1 -re -i tests/videos/demo.mp4 -c copy -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/station-1 > NUL 2>&1'
+cmd /c 'start /B ffmpeg -stream_loop -1 -re -i tests/videos/demo.mp4 -c copy -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/station-2 > NUL 2>&1'
 
 Start-Sleep 4
 $count = (Get-Process -Name ffmpeg -ErrorAction SilentlyContinue).Count
 if ($count -ge 2) {
-    Write-Host "  station-1 & station-2 streams started ($count ffmpeg processes)" -ForegroundColor Green
+    Write-Host "  station-1 & station-2 streams started (demo.mp4 loop, ${count} ffmpeg processes)" -ForegroundColor Green
 } else {
     Write-Host "  WARNING: only $count ffmpeg processes running" -ForegroundColor DarkYellow
 }
 
-# ©¤©¤ 3. FastAPI backend ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+# â”€â”€ 3. FastAPI backend â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 Write-Host "[3/4] Starting PackageWatcher backend..." -ForegroundColor Yellow
 
 Get-Process -Name python -ErrorAction SilentlyContinue | Where-Object {
@@ -74,7 +74,7 @@ try {
     Write-Host "  WARNING: could not verify backend" -ForegroundColor DarkYellow
 }
 
-# ©¤©¤ 4. Android emulator ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+# â”€â”€ 4. Android emulator â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 Write-Host "[4/4] Starting Android emulator..." -ForegroundColor Yellow
 
 $androidHome = "$env:LOCALAPPDATA\Android\Sdk"
@@ -148,7 +148,7 @@ if ($hasDevice) {
     }
 }
 
-# ©¤©¤ Summary ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+# â”€â”€ Summary â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host " All services started!" -ForegroundColor Green
