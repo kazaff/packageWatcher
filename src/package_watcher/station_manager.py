@@ -1,4 +1,4 @@
-"""StationManager: orchestrates per-station hardware and recording."""
+﻿"""StationManager: orchestrates per-station hardware and recording."""
 from package_watcher.config import AppConfig
 from package_watcher.hardware_controller import HardwareController
 from package_watcher.recording_manager import RecordingManager
@@ -14,6 +14,9 @@ class Station:
         output_dir: str,
     ):
         self.station_id = station_id
+        self.camera_rtsp = camera_rtsp
+        self.light_port = light_port
+        self.light_channel = light_channel
         self.hardware = HardwareController(port=light_port, channel=light_channel)
         self.recording = RecordingManager(
             rtsp_url=camera_rtsp, output_dir=output_dir
@@ -51,8 +54,16 @@ class StationManager:
             raise ValueError(f"Unknown station: {station_id}")
         return self._stations[station_id]
 
-    def list_stations(self) -> list[str]:
-        return list(self._stations.keys())
+    def list_stations(self) -> list[dict]:
+        return [
+            {
+                "station_id": s.station_id,
+                "camera_rtsp": s.camera_rtsp,
+                "light_port": s.light_port,
+                "light_channel": s.light_channel,
+            }
+            for s in self._stations.values()
+        ]
 
     def close_all(self) -> None:
         for station in self._stations.values():

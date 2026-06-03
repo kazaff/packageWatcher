@@ -1,4 +1,11 @@
-package com.packagewatcher.app.models
+﻿package com.packagewatcher.app.models
+
+data class StationInfo(
+    val station_id: String,
+    val camera_rtsp: String,
+    val light_port: String,
+    val light_channel: Int
+)
 
 data class CheckRequest(val tracking_no: String)
 data class CheckResponse(val status: String, val tracking_no: String)

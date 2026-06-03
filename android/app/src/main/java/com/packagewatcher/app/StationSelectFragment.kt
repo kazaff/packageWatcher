@@ -1,20 +1,23 @@
-﻿package com.packagewatcher.app
+package com.packagewatcher.app
 
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.packagewatcher.app.models.StationInfo
 import kotlinx.coroutines.launch
 
 class StationSelectFragment : Fragment() {
 
-    private var selectedStation: String? = null
+    private var selectedStationId: String? = null
     private lateinit var confirmButton: Button
 
     override fun onCreateView(
@@ -31,7 +34,7 @@ class StationSelectFragment : Fragment() {
             try {
                 val stations = RetrofitClient.api.getStations()
                 recycler.adapter = StationAdapter(stations) { station ->
-                    selectedStation = station
+                    selectedStationId = station.station_id
                     confirmButton.isEnabled = true
                 }
             } catch (e: Exception) {
@@ -40,7 +43,7 @@ class StationSelectFragment : Fragment() {
         }
 
         confirmButton.setOnClickListener {
-            selectedStation?.let { station ->
+            selectedStationId?.let { station ->
                 parentFragmentManager.beginTransaction()
                     .replace(R.id.container, ScanFragment.newInstance(station))
                     .addToBackStack(null)
@@ -51,23 +54,43 @@ class StationSelectFragment : Fragment() {
 }
 
 class StationAdapter(
-    private val stations: List<String>,
-    private val onSelect: (String) -> Unit
+    private val stations: List<StationInfo>,
+    private val onSelect: (StationInfo) -> Unit
 ) : RecyclerView.Adapter<StationAdapter.ViewHolder>() {
 
+    private var selectedPosition = RecyclerView.NO_POSITION
+
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val textView: android.widget.TextView = view.findViewById(android.R.id.text1)
+        val card: LinearLayout = view.findViewById(R.id.stationCard)
+        val nameText: TextView = view.findViewById(R.id.stationNameText)
+        val infoText: TextView = view.findViewById(R.id.stationInfoText)
+        val checkmark: TextView = view.findViewById(R.id.stationCheckmark)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
-            .inflate(android.R.layout.simple_list_item_1, parent, false)
+            .inflate(R.layout.item_station, parent, false)
         return ViewHolder(view)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        holder.textView.text = stations[position]
-        holder.itemView.setOnClickListener { onSelect(stations[position]) }
+        val station = stations[position]
+        holder.nameText.text = "\uD83D\uDDA5\uFE0F ${station.station_id}"
+        holder.infoText.text = "摄像头 #${position} · 灯 ${station.light_port}"
+
+        val isSelected = position == selectedPosition
+        holder.card.setBackgroundResource(
+            if (isSelected) R.drawable.card_bg_selected else R.drawable.card_bg_normal
+        )
+        holder.checkmark.visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
+
+        holder.card.setOnClickListener {
+            val oldPos = selectedPosition
+            selectedPosition = holder.bindingAdapterPosition
+            notifyItemChanged(oldPos)
+            notifyItemChanged(selectedPosition)
+            onSelect(station)
+        }
     }
 
     override fun getItemCount() = stations.size

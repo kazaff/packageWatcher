@@ -1,4 +1,4 @@
-"""FastAPI server with recording workflow routes."""
+﻿"""FastAPI server with recording workflow routes."""
 import os
 import sqlite3
 from contextlib import asynccontextmanager
@@ -19,6 +19,7 @@ from package_watcher.models import (
     CheckResponse,
     StartRequest,
     StartResponse,
+    StationInfo,
     StopRequest,
     StopResponse,
     TrackingItem,
@@ -61,9 +62,10 @@ def _get_station_manager() -> StationManager:
     return _station_manager
 
 
-@app.get("/api/stations")
+@app.get("/api/stations", response_model=list[StationInfo])
 def list_stations():
-    return _get_station_manager().list_stations()
+    stations = _get_station_manager().list_stations()
+    return [StationInfo(**s) for s in stations]
 
 
 @app.post("/api/check", response_model=CheckResponse)

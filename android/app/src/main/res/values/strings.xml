@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PackageWatcher</string>
+    <string name="select_station_title">选择当前使用的工位</string>
+    <string name="select_station_hint">选择当前使用的工位</string>
+    <string name="confirm_selection">确认选择</string>
+    <string name="scan_hint">对准快递面单，自动识别单号</string>
+    <string name="start_recording">✅ 开启录制</string>
+    <string name="stop_recording">⏹ 停止录制</string>
+    <string name="recording_status">录制中…</string>
+    <string name="restart_recording">重新录制</string>
+</resources>

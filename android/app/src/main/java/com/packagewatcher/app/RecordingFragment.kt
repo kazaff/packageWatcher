@@ -1,4 +1,4 @@
-﻿package com.packagewatcher.app
+package com.packagewatcher.app
 
 import android.os.Bundle
 import android.os.Handler
@@ -18,6 +18,8 @@ class RecordingFragment : Fragment() {
 
     private lateinit var stationId: String
     private lateinit var trackingNo: String
+    private lateinit var stationBadgeText: TextView
+    private lateinit var trackingNoText: TextView
     private lateinit var timerText: TextView
     private var elapsedSeconds = 0
     private val handler = Handler(Looper.getMainLooper())
@@ -26,7 +28,7 @@ class RecordingFragment : Fragment() {
             elapsedSeconds++
             val min = elapsedSeconds / 60
             val sec = elapsedSeconds % 60
-            timerText.text = String.format("已录制: %02d:%02d", min, sec)
+            timerText.text = String.format("%02d:%02d", min, sec)
             handler.postDelayed(this, 1000)
         }
     }
@@ -54,8 +56,12 @@ class RecordingFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        view.findViewById<TextView>(R.id.trackingNoText).text = "单号: $trackingNo"
+        stationBadgeText = view.findViewById(R.id.stationBadgeText)
+        trackingNoText = view.findViewById(R.id.trackingNoText)
         timerText = view.findViewById(R.id.timerText)
+
+        stationBadgeText.text = stationId
+        trackingNoText.text = trackingNo
         handler.post(timerRunnable)
 
         view.findViewById<Button>(R.id.stopButton).setOnClickListener {
@@ -83,4 +89,3 @@ class RecordingFragment : Fragment() {
         handler.removeCallbacks(timerRunnable)
     }
 }
-

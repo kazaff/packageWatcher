@@ -3,23 +3,44 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:background="@color/bg_screen"
     android:padding="16dp">
+
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="选择工位"
-        android:textSize="20sp"
+        android:text="@string/select_station_title"
+        android:textSize="18sp"
+        android:textColor="@color/text_primary"
         android:textStyle="bold"
-        android:layout_marginBottom="16dp"/>
+        android:layout_marginBottom="8dp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/select_station_hint"
+        android:textSize="13sp"
+        android:textColor="@color/text_hint"
+        android:layout_marginBottom="16dp" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/stationRecyclerView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"/>
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="8dp" />
+
     <Button
         android:id="@+id/confirmButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="确认选择"
-        android:enabled="false"/>
+        android:text="@string/confirm_selection"
+        android:enabled="false"
+        android:backgroundTint="@color/green_primary"
+        android:textColor="@color/white"
+        android:textSize="16sp"
+        android:paddingVertical="12dp"
+        android:layout_marginTop="8dp" />
+
 </LinearLayout>

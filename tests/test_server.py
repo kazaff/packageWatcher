@@ -1,4 +1,4 @@
-import sqlite3
+﻿import sqlite3
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -52,7 +52,14 @@ database_path: {tmp}/test.db
             }
             mock_sm = MagicMock()
             mock_sm.get_station.return_value = mock_station
-            mock_sm.list_stations.return_value = ["s1"]
+            mock_sm.list_stations.return_value = [
+                {
+                    "station_id": "s1",
+                    "camera_rtsp": "rtsp://localhost/s1",
+                    "light_port": "COM3",
+                    "light_channel": 1,
+                }
+            ]
             mock_sm_class.return_value = mock_sm
 
             conn = sqlite3.connect(":memory:", check_same_thread=False)
@@ -87,7 +94,10 @@ database_path: {tmp}/test.db
 def test_list_stations(client):
     resp = client.get("/api/stations")
     assert resp.status_code == 200
-    assert resp.json() == ["s1"]
+    data = resp.json()
+    assert len(data) == 1
+    assert data[0]["station_id"] == "s1"
+    assert data[0]["camera_rtsp"] == "rtsp://localhost/s1"
 
 
 def test_check_new_tracking(client):

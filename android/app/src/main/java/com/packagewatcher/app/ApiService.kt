@@ -8,7 +8,7 @@ import retrofit2.http.Query
 
 interface ApiService {
     @GET("api/stations")
-    suspend fun getStations(): List<String>
+    suspend fun getStations(): List<StationInfo>
 
     @POST("api/check")
     suspend fun check(@Body req: CheckRequest): CheckResponse

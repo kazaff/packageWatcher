@@ -1,10 +1,11 @@
-﻿package com.packagewatcher.app
+package com.packagewatcher.app
 
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
@@ -15,6 +16,8 @@ import kotlinx.coroutines.launch
 class ScanFragment : Fragment() {
 
     private lateinit var stationId: String
+    private lateinit var stationBadgeText: TextView
+    private lateinit var resultCard: LinearLayout
     private lateinit var resultText: TextView
     private lateinit var actionButton: Button
 
@@ -36,35 +39,39 @@ class ScanFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        stationBadgeText = view.findViewById(R.id.stationBadgeText)
+        resultCard = view.findViewById(R.id.resultCard)
         resultText = view.findViewById(R.id.resultText)
         actionButton = view.findViewById(R.id.actionButton)
+
+        stationBadgeText.text = stationId
 
         // TODO: Integrate CameraX + ML Kit Barcode Scanning
         // For now, placeholder: manual tracking number entry for testing
         view.findViewById<View>(R.id.scanPreview).setOnClickListener {
-            // Simulated barcode scan result
             onTrackingNumberDetected("SF1234567890")
         }
     }
 
     private fun onTrackingNumberDetected(trackingNo: String) {
-        resultText.text = "识别结果: $trackingNo"
+        resultCard.visibility = View.VISIBLE
+        resultText.text = trackingNo
         lifecycleScope.launch {
             try {
                 val resp = RetrofitClient.api.check(CheckRequest(trackingNo))
                 when (resp.status) {
                     "new" -> {
-                        actionButton.text = "开启录制"
+                        actionButton.text = getString(R.string.start_recording)
                         actionButton.isEnabled = true
                         actionButton.setOnClickListener { startRecording(trackingNo) }
                     }
                     "recording" -> {
-                        actionButton.text = "停止录制"
+                        actionButton.text = getString(R.string.stop_recording)
                         actionButton.isEnabled = true
                         actionButton.setOnClickListener { stopRecording(trackingNo) }
                     }
                     "done" -> {
-                        actionButton.text = "重新录制"
+                        actionButton.text = getString(R.string.restart_recording)
                         actionButton.isEnabled = true
                         actionButton.setOnClickListener { startRecording(trackingNo) }
                     }
@@ -102,4 +109,3 @@ class ScanFragment : Fragment() {
         }
     }
 }
-

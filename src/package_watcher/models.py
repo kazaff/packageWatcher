@@ -1,5 +1,12 @@
-"""Pydantic models for API request/response."""
+﻿"""Pydantic models for API request/response."""
 from pydantic import BaseModel, Field
+
+
+class StationInfo(BaseModel):
+    station_id: str
+    camera_rtsp: str
+    light_port: str
+    light_channel: int
 
 
 class CheckRequest(BaseModel):
@@ -7,7 +14,7 @@ class CheckRequest(BaseModel):
 
 
 class CheckResponse(BaseModel):
-    status: str  # "new" | "recording" | "done"
+    status: str  # ""new"" | ""recording"" | ""done""
     tracking_no: str
 
 
@@ -17,7 +24,7 @@ class StartRequest(BaseModel):
 
 
 class StartResponse(BaseModel):
-    status: str  # "recording" | "exists" | "already_recording"
+    status: str  # ""recording"" | ""exists"" | ""already_recording""
     tracking_no: str
 
 
