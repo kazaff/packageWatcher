@@ -6,53 +6,64 @@
     android:background="@color/bg_screen"
     android:padding="16dp">
 
+    <!-- Header with back arrow + station badge -->
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
         android:orientation="horizontal"
-        android:gravity="center"
-        android:background="@drawable/badge_bg"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:gravity="center_vertical"
+        android:layout_marginBottom="8dp">
 
         <TextView
+            android:id="@+id/backArrow"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🖥️"
-            android:textSize="12sp"
-            android:layout_marginEnd="4dp" />
+            android:text="@string/back_to_stations"
+            android:textSize="14sp"
+            android:textColor="@color/green_primary"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless" />
 
-        <TextView
-            android:id="@+id/stationBadgeText"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="@color/text_secondary" />
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:background="@drawable/badge_bg"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🖥️"
+                android:textSize="12sp"
+                android:layout_marginEnd="4dp" />
+
+            <TextView
+                android:id="@+id/stationBadgeText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="12sp"
+                android:textColor="@color/text_secondary" />
+        </LinearLayout>
 
     </LinearLayout>
 
-    <FrameLayout
+    <!-- CameraX preview -->
+    <androidx.camera.view.PreviewView
         android:id="@+id/scanPreview"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:layout_marginTop="12dp"
         android:layout_marginBottom="12dp"
-        android:background="@color/card_bg">
-
-        <TextView
-            android:id="@+id/cameraPlaceholder"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="📷 摄像头预览"
-            android:textSize="16sp"
-            android:textColor="@color/text_hint" />
-
-    </FrameLayout>
+        android:background="@color/card_bg" />
 
     <TextView
         android:layout_width="match_parent"
@@ -77,7 +88,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="识别: "
+            android:text="@string/label_identified"
             android:textSize="14sp"
             android:textColor="@color/text_secondary" />
 
@@ -98,7 +109,7 @@
         android:layout_height="wrap_content"
         android:text="@string/start_recording"
         android:enabled="false"
-        android:backgroundTint="@color/green_primary"
+        android:backgroundTint="@color/action_button_tint"
         android:textColor="@color/white"
         android:textSize="16sp"
         android:paddingVertical="12dp" />

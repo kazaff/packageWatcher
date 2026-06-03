@@ -1,4 +1,4 @@
-﻿"""RTSP video recording via ffmpeg subprocess."""
+"""RTSP video recording via ffmpeg subprocess."""
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,7 +24,7 @@ class RecordingManager:
                 "-rtsp_transport", "tcp",
                 "-i", self._rtsp_url,
                 "-c:v", "libx264", "-preset", "ultrafast",
-                "-c:a", "aac",
+                "-an",
                 "-f", "mp4",
                 "-y",
                 str(self._output_file),

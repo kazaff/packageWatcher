@@ -9,4 +9,6 @@
     <string name="stop_recording">⏹ 停止录制</string>
     <string name="recording_status">录制中…</string>
     <string name="restart_recording">重新录制</string>
+    <string name="back_to_stations">← 返回</string>
+    <string name="label_identified">识别: </string>
 </resources>
